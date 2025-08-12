@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Back to School Teacher Check-In Canvas</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+        }
+        .canvas-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+
+        const TRANSLATIONS = {
+            "en-US": {
+                "title": "Back to School • Teacher Check-In Canvas",
+                "subtitle": "Share how you're feeling as we prepare for another amazing year together",
+                "inputPlaceholder": "How are you feeling about the new school year?",
+                "nameInputPlaceholder": "Your name (optional)",
+                "updateButton": "Add to Canvas",
+                "processingText": "Creating...",
+                "clearButton": "Start Fresh",
+                "exportButton": "Save Canvas",
+                "feelingsCount": "feelings shared",
+                "welcomeMessage": "Welcome back, educators! This canvas captures our collective emotions as we prepare for students to return."
+            }
+        };
+
+        const t = (key) => TRANSLATIONS['en-US'][key] || key;
+
+        const BackToSchoolCanvas = () => {
+            const [feeling, setFeeling] = useState('');
+            const [teacherName, setTeacherName] = useState('');
+            const [isLoading, setIsLoading] = useState(false);
+            const [sharedFeelings, setSharedFeelings] = useState([]);
+            const [currentVisuals, setCurrentVisuals] = useState({
+                colors: ['#4A90E2', '#7ED321', '#F5A623'],
+                speed: 0.5,
+                rhythm: 'smooth',
+                density: 0.5,
+                shape: 'curves',
+                energy: 0.6
+            });
+            
+            const canvasRef = useRef(null);
+            const animationRef = useRef(null);
+            const timeRef = useRef(0);
+            const particlesRef = useRef([]);
+
+            // Predefined school-themed patterns
+            const schoolPatterns = {
+                excited: {
+                    colors: ['#FF6B6B', '#4ECDC4', '#45B7D1'],
+                    speed: 0.8,
+                    rhythm: 'pulsing',
+                    density: 0.8,
+                    shape: 'circles',
+                    energy: 0.9
+                },
+                nervous: {
+                    colors: ['#FFA07A', '#98D8C8', '#F7DC6F'],
+                    speed: 0.4,
+                    rhythm: 'smooth',
+                    density: 0.6,
+                    shape: 'curves',
+                    energy: 0.5
+                },
+                ready: {
+                    colors: ['#2ECC71', '#3498DB', '#9B59B6'],
+                    speed: 0.7,
+                    rhythm: 'smooth',
+                    density: 0.7,
+                    shape: 'lines',
+                    energy: 0.8
+                },
+                overwhelmed: {
+                    colors: ['#E74C3C', '#34495E', '#95A5A6'],
+                    speed: 0.9,
+                    rhythm: 'erratic',
+                    density: 0.9,
+                    shape: 'lines',
+                    energy: 0.7
+                },
+                hopeful: {
+                    colors: ['#F39C12', '#E67E22', '#D35400'],
+                    speed: 0.6,
+                    rhythm: 'smooth',
+                    density: 0.6,
+                    shape: 'curves',
+                    energy: 0.7
+                },
+                calm: {
+                    colors: ['#52C4A0', '#85C1E9', '#BB8FCE'],
+                    speed: 0.3,
+                    rhythm: 'smooth',
+                    density: 0.5,
+                    shape: 'curves',
+                    energy: 0.4
+                },
+                inspired: {
+                    colors: ['#AF7AC5', '#5DADE2', '#58D68D'],
+                    speed: 0.7,
+                    rhythm: 'pulsing',
+                    density: 0.7,
+                    shape: 'circles',
+                    energy: 0.8
+                },
+                anxious: {
+                    colors: ['#F1C40F', '#E67E22', '#E74C3C'],
+                    speed: 0.6,
+                    rhythm: 'erratic',
+                    density: 0.8,
+                    shape: 'lines',
+                    energy: 0.6
+                },
+                confident: {
+                    colors: ['#3498DB', '#2ECC71', '#9B59B6'],
+                    speed: 0.7,
+                    rhythm: 'smooth',
+                    density: 0.7,
+                    shape: 'circles',
+                    energy: 0.8
+                },
+                tired: {
+                    colors: ['#95A5A6', '#BDC3C7', '#85929E'],
+                    speed: 0.2,
+                    rhythm: 'smooth',
+                    density: 0.3,
+                    shape: 'curves',
+                    energy: 0.3
+                }
+            };
+
+            // Analyze feeling with pattern matching
+            const analyzeFeeling = (emotion) => {
+                const lowerEmotion = emotion.toLowerCase();
+                
+                // Check for multiple keywords
+                const keywords = Object.keys(schoolPatterns);
+                let bestMatch = null;
+                let maxMatches = 0;
+                
+                for (const keyword of keywords) {
+                    if (lowerEmotion.includes(keyword)) {
+                        bestMatch = schoolPatterns[keyword];
+                        break;
+                    }
+                }
+                
+                // Additional keyword matching
+                if (!bestMatch) {
+                    if (lowerEmotion.includes('stress') || lowerEmotion.includes('worried')) {
+                        bestMatch = schoolPatterns.anxious;
+                    } else if (lowerEmotion.includes('happy') || lowerEmotion.includes('joy')) {
+                        bestMatch = schoolPatterns.excited;
+                    } else if (lowerEmotion.includes('peace') || lowerEmotion.includes('relax')) {
+                        bestMatch = schoolPatterns.calm;
+                    } else if (lowerEmotion.includes('energy') || lowerEmotion.includes('motivated')) {
+                        bestMatch = schoolPatterns.inspired;
+                    } else if (lowerEmotion.includes('exhaust') || lowerEmotion.includes('drain')) {
+                        bestMatch = schoolPatterns.tired;
+                    }
+                }
+                
+                return bestMatch || schoolPatterns.hopeful;
+            };
+
+            // Handle sharing feeling
+            const handleShare = () => {
+                if (!feeling.trim()) return;
+                
+                setIsLoading(true);
+                
+                // Simulate processing time
+                setTimeout(() => {
+                    const visualParams = analyzeFeeling(feeling);
+                    
+                    const newFeeling = {
+                        id: Date.now(),
+                        text: feeling,
+                        name: teacherName || 'Anonymous Teacher',
+                        timestamp: new Date(),
+                        visuals: visualParams
+                    };
+                    
+                    setSharedFeelings(prev => [...prev, newFeeling]);
+                    setCurrentVisuals(visualParams);
+                    setFeeling('');
+                    setIsLoading(false);
+                }, 500);
+            };
+
+            // Initialize particles
+            const initializeParticles = useCallback((canvas) => {
+                const numParticles = Math.floor(currentVisuals.density * 150);
+                particlesRef.current = Array.from({ length: numParticles }, (_, index) => ({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vx: (Math.random() - 0.5) * currentVisuals.speed * 3,
+                    vy: (Math.random() - 0.5) * currentVisuals.speed * 3,
+                    size: Math.random() * 4 + 2,
+                    angle: Math.random() * Math.PI * 2,
+                    angleSpeed: (Math.random() - 0.5) * 0.02,
+                    life: Math.random(),
+                    colorIndex: index % currentVisuals.colors.length,
+                    trail: []
+                }));
+            }, [currentVisuals]);
+
+            // Animation loop
+            const animate = useCallback((canvas, ctx) => {
+                timeRef.current += 0.016 * currentVisuals.speed;
+                
+                // Create gentle fade for trail effect
+                ctx.fillStyle = 'rgba(248, 249, 250, 0.03)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                // Update and draw particles
+                particlesRef.current.forEach((particle) => {
+                    // Update position based on rhythm
+                    if (currentVisuals.rhythm === 'smooth') {
+                        particle.x += particle.vx;
+                        particle.y += particle.vy;
+                    } else if (currentVisuals.rhythm === 'pulsing') {
+                        const pulse = Math.sin(timeRef.current * 2) * 0.5 + 1;
+                        particle.x += particle.vx * pulse;
+                        particle.y += particle.vy * pulse;
+                    } else { // erratic
+                        particle.x += particle.vx + (Math.random() - 0.5) * currentVisuals.energy;
+                        particle.y += particle.vy + (Math.random() - 0.5) * currentVisuals.energy;
+                    }
+                    
+                    // Bounce off edges instead of wrapping
+                    if (particle.x < 0 || particle.x > canvas.width) particle.vx *= -0.8;
+                    if (particle.y < 0 || particle.y > canvas.height) particle.vy *= -0.8;
+                    particle.x = Math.max(0, Math.min(canvas.width, particle.x));
+                    particle.y = Math.max(0, Math.min(canvas.height, particle.y));
+                    
+                    // Add to trail
+                    particle.trail.push({ x: particle.x, y: particle.y });
+                    if (particle.trail.length > 20) particle.trail.shift();
+                    
+                    // Update angle
+                    particle.angle += particle.angleSpeed * currentVisuals.energy;
+                    
+                    // Draw trail
+                    ctx.strokeStyle = currentVisuals.colors[particle.colorIndex] + '40';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    particle.trail.forEach((point, index) => {
+                        if (index === 0) {
+                            ctx.moveTo(point.x, point.y);
+                        } else {
+                            ctx.lineTo(point.x, point.y);
+                        }
+                    });
+                    ctx.stroke();
+                    
+                    // Draw particle
+                    ctx.save();
+                    ctx.translate(particle.x, particle.y);
+                    ctx.rotate(particle.angle);
+                    
+                    const alpha = Math.floor((particle.life * 0.7 + 0.3) * 255).toString(16).padStart(2, '0');
+                    ctx.fillStyle = currentVisuals.colors[particle.colorIndex] + alpha;
+                    
+                    if (currentVisuals.shape === 'curves') {
+                        ctx.beginPath();
+                        for (let i = 0; i < 3; i++) {
+                            const angle = (i / 3) * Math.PI * 2;
+                            const x = Math.cos(angle + timeRef.current) * particle.size;
+                            const y = Math.sin(angle + timeRef.current) * particle.size;
+                            if (i === 0) ctx.moveTo(x, y);
+                            else ctx.lineTo(x, y);
+                        }
+                        ctx.closePath();
+                        ctx.fill();
+                    } else if (currentVisuals.shape === 'lines') {
+                        ctx.beginPath();
+                        ctx.moveTo(-particle.size * 2, -particle.size);
+                        ctx.lineTo(particle.size * 2, particle.size);
+                        ctx.moveTo(-particle.size * 2, particle.size);
+                        ctx.lineTo(particle.size * 2, -particle.size);
+                        ctx.lineWidth = 3;
+                        ctx.strokeStyle = currentVisuals.colors[particle.colorIndex] + alpha;
+                        ctx.stroke();
+                    } else { // circles
+                        ctx.beginPath();
+                        ctx.arc(0, 0, particle.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    
+                    ctx.restore();
+                    
+                    // Update life
+                    particle.life += 0.005;
+                    if (particle.life > 1) particle.life = 0;
+                });
+                
+                animationRef.current = requestAnimationFrame(() => animate(canvas, ctx));
+            }, [currentVisuals]);
+
+            // Canvas setup
+            useEffect(() => {
+                const canvas = canvasRef.current;
+                if (!canvas) return;
+                
+                const ctx = canvas.getContext('2d');
+                
+                const resizeCanvas = () => {
+                    canvas.width = window.innerWidth;
+                    canvas.height = window.innerHeight;
+                    initializeParticles(canvas);
+                };
+                
+                resizeCanvas();
+                window.addEventListener('resize', resizeCanvas);
+                
+                // Clear canvas with school-friendly background
+                ctx.fillStyle = '#F8F9FA';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                animate(canvas, ctx);
+                
+                return () => {
+                    window.removeEventListener('resize', resizeCanvas);
+                    if (animationRef.current) {
+                        cancelAnimationFrame(animationRef.current);
+                    }
+                };
+            }, [animate, initializeParticles]);
+
+            const handleKeyPress = (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleShare();
+                }
+            };
+
+            const clearCanvas = () => {
+                setSharedFeelings([]);
+                setCurrentVisuals({
+                    colors: ['#4A90E2', '#7ED321', '#F5A623'],
+                    speed: 0.5,
+                    rhythm: 'smooth',
+                    density: 0.5,
+                    shape: 'curves',
+                    energy: 0.6
+                });
+            };
+
+            return React.createElement('div', { className: 'canvas-container' },
+                React.createElement('div', { 
+                    className: 'w-full h-screen relative overflow-hidden bg-gradient-to-br from-blue-50 to-green-50' 
+                },
+                    React.createElement('canvas', {
+                        ref: canvasRef,
+                        className: 'absolute inset-0'
+                    }),
+                    
+                    // Header
+                    React.createElement('div', { className: 'absolute top-6 left-6 right-6 z-10' },
+                        React.createElement('div', { className: 'bg-white/90 backdrop-blur-sm rounded-lg p-4 shadow-lg' },
+                            React.createElement('h1', { className: 'text-2xl font-bold text-gray-800 mb-1' }, t('title')),
+                            React.createElement('p', { className: 'text-gray-600 text-sm' }, t('welcomeMessage')),
+                            React.createElement('div', { className: 'flex items-center gap-4 mt-2' },
+                                React.createElement('span', { className: 'text-sm text-gray-500' }, 
+                                    `${sharedFeelings.length} ${t('feelingsCount')}`
+                                ),
+                                sharedFeelings.length > 0 && React.createElement('button', {
+                                    onClick: clearCanvas,
+                                    className: 'text-xs text-gray-500 hover:text-red-500 transition-colors'
+                                }, t('clearButton'))
+                            )
+                        )
+                    ),
+
+                    // Recent feelings sidebar
+                    sharedFeelings.length > 0 && React.createElement('div', { 
+                        className: 'absolute top-6 right-6 w-80 max-h-96 overflow-y-auto z-10' 
+                    },
+                        React.createElement('div', { className: 'bg-white/90 backdrop-blur-sm rounded-lg p-4 shadow-lg' },
+                            React.createElement('h3', { className: 'font-semibold text-gray-800 mb-3' }, 'Recent Feelings'),
+                            React.createElement('div', { className: 'space-y-2' },
+                                sharedFeelings.slice(-5).reverse().map((item) =>
+                                    React.createElement('div', { 
+                                        key: item.id, 
+                                        className: 'border-l-3 border-blue-400 pl-3 py-1' 
+                                    },
+                                        React.createElement('div', { className: 'text-sm font-medium text-gray-700' }, 
+                                            `"${item.text}"`
+                                        ),
+                                        React.createElement('div', { className: 'text-xs text-gray-500' }, 
+                                            `— ${item.name}`
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    ),
+                    
+                    // Input controls
+                    React.createElement('div', { 
+                        className: 'absolute bottom-6 left-1/2 transform -translate-x-1/2 z-10 w-full max-w-2xl px-6' 
+                    },
+                        React.createElement('div', { className: 'bg-white/95 backdrop-blur-sm rounded-lg p-4 shadow-lg' },
+                            React.createElement('div', { className: 'space-y-3' },
+                                React.createElement('input', {
+                                    type: 'text',
+                                    value: teacherName,
+                                    onChange: (e) => setTeacherName(e.target.value),
+                                    placeholder: t('nameInputPlaceholder'),
+                                    className: 'w-full px-4 py-2 rounded-md bg-gray-50 text-gray-800 border border-gray-200 focus:outline-none focus:border-blue-400 focus:bg-white transition-colors'
+                                }),
+                                React.createElement('div', { className: 'flex gap-3' },
+                                    React.createElement('textarea', {
+                                        value: feeling,
+                                        onChange: (e) => setFeeling(e.target.value),
+                                        onKeyPress: handleKeyPress,
+                                        placeholder: t('inputPlaceholder'),
+                                        rows: 2,
+                                        className: 'flex-1 px-4 py-2 rounded-md bg-gray-50 text-gray-800 border border-gray-200 focus:outline-none focus:border-blue-400 focus:bg-white transition-colors resize-none'
+                                    }),
+                                    React.createElement('button', {
+                                        onClick: handleShare,
+                                        disabled: isLoading || !feeling.trim(),
+                                        className: `px-6 py-2 rounded-md font-medium transition-colors ${
+                                            isLoading || !feeling.trim()
+                                                ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
+                                                : 'bg-blue-500 text-white hover:bg-blue-600'
+                                        }`
+                                    }, isLoading ? t('processingText') : t('updateButton'))
+                                )
+                            )
+                        )
+                    )
+                )
+            );
+        };
+
+        ReactDOM.render(React.createElement(BackToSchoolCanvas), document.getElementById('root'));
+    </script>
+</body>
+</html>
